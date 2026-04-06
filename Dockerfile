@@ -2,20 +2,28 @@ FROM oven/bun:1 AS build
 
 WORKDIR /app
 
-COPY package.json bun.lock ./
-RUN bun install
+COPY package.json bun.lock* ./
+RUN bun install --frozen-lockfile
 
 COPY . .
 
-RUN bun build index.ts --outfile app.js --target bun
+# Build the application
+RUN bun build ./index.ts --outfile server.js --target bun
 
 
 FROM oven/bun:1-alpine
 
+# Create a non-root user
+RUN addgroup -S bun && adduser -S bun -G bun
+USER bun
+
 WORKDIR /app
 
-COPY --from=build /app/app.js ./
+# Copy the built server file from the build stage
+COPY --from=build /app/server.js ./
 
-EXPOSE 5000
+# The port must match the PORT variable used in the app (default 3001)
+EXPOSE 3001
 
-CMD ["bun", "app.js"]
+# Command to run the application
+CMD ["bun", "server.js"]
